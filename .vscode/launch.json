@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Attach to Files",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickProcess}"
+    },
+    {
+      "type": "winapp",
+      "request": "launch",
+      "name": "WinApp: Launch and Attach"
+    }
+  ]
+}

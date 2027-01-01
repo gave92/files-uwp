@@ -55,10 +55,10 @@ namespace Files.App
 
 			var OpenTabInExistingInstance = ApplicationData.Current.LocalSettings.Values.Get("OpenTabInExistingInstance", true);
 
-			AppActivationArguments activatedArgs;
+			AppActivationArguments? activatedArgs;
 			try
 			{
-				activatedArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
+				activatedArgs = TryGetActivatedEventArgs();
 			}
 			catch (COMException ex) when (ex.HResult == unchecked((int)0x80040154))
 			{
@@ -71,7 +71,7 @@ namespace Files.App
 				throw new InvalidOperationException(Constants.Startup.MissingRuntimeMessage, ex);
 			}
 
-			var commandLineArgs = GetCommandLineArgs(activatedArgs);
+			var commandLineArgs = activatedArgs is null ? null : GetCommandLineArgs(activatedArgs);
 
 			if (commandLineArgs is not null)
 			{
@@ -101,11 +101,11 @@ namespace Files.App
 				if (parsedCommands is null || !parsedCommands.Any(x => x.Type == ParsedCommandType.OutputPath) &&
 					(OpenTabInExistingInstance || parsedCommands.Any(x => x.Type == ParsedCommandType.TagFiles)))
 				{
-					if (TryRedirectActivationToExistingInstance(activatedArgs))
+					if (TryRedirectActivationToExistingInstance(activatedArgs!))
 						return;
 				}
 			}
-			else if (activatedArgs.Data is ILaunchActivatedEventArgs tileArgs)
+			else if (activatedArgs?.Data is ILaunchActivatedEventArgs tileArgs)
 			{
 				if (tileArgs.Arguments is not null &&
 					FileExtensionHelpers.IsExecutableFile(tileArgs.Arguments))
@@ -120,12 +120,12 @@ namespace Files.App
 
 			if (OpenTabInExistingInstance && commandLineArgs is null)
 			{
-				if (activatedArgs.Data is ILaunchActivatedEventArgs launchArgs)
+				if (activatedArgs?.Data is ILaunchActivatedEventArgs launchArgs)
 				{
 					if (!string.IsNullOrWhiteSpace(launchArgs.Arguments) && TryRedirectActivationToExistingInstance(activatedArgs))
 						return;
 				}
-				else if (activatedArgs.Data is IProtocolActivatedEventArgs protocolArgs)
+				else if (activatedArgs?.Data is IProtocolActivatedEventArgs protocolArgs)
 				{
 					var parsedArgs = protocolArgs.Uri.Query.TrimStart('?').Split('=');
 					if (parsedArgs.Length == 1)
@@ -134,14 +134,14 @@ namespace Files.App
 							return;
 					}
 				}
-				else if (activatedArgs.Data is IFileActivatedEventArgs)
+				else if (activatedArgs?.Data is IFileActivatedEventArgs)
 				{
 					if (TryRedirectActivationToExistingInstance(activatedArgs))
 						return;
 				}
 			}
 
-			if (activatedArgs.Data is not IStartupTaskActivatedEventArgs)
+			if (activatedArgs?.Data is not IStartupTaskActivatedEventArgs)
 				RegisterCurrentInstance();
 
 			// Optional XAML performance changes must be opted into before XAML initialization
@@ -157,6 +157,23 @@ namespace Files.App
 
 				_ = new App();
 			});
+		}
+
+		/// <summary>
+		/// Gets the activation arguments, or null if Windows can't provide them.
+		/// </summary>
+		internal static AppActivationArguments? TryGetActivatedEventArgs()
+		{
+			try
+			{
+				return AppInstance.GetCurrent().GetActivatedEventArgs();
+			}
+			// ERROR_NO_SUCH_LOGON_SESSION: the app was started as a different user (microsoft/WindowsAppSDK#5966)
+			catch (COMException ex) when (ex.HResult == unchecked((int)0x80070520))
+			{
+				Debug.WriteLine(ex);
+				return null;
+			}
 		}
 
 		internal static void RegisterCurrentInstance()

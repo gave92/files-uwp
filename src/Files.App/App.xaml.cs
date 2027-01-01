@@ -86,11 +86,11 @@ namespace Files.App
 			async Task ActivateAsync()
 			{
 				var startup = Stopwatch.StartNew();
-				var appActivationArguments = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
-				var isStartupTask = appActivationArguments.Data is Windows.ApplicationModel.Activation.IStartupTaskActivatedEventArgs;
+				var activationData = Program.TryGetActivatedEventArgs()?.Data;
+				var isStartupTask = activationData is Windows.ApplicationModel.Activation.IStartupTaskActivatedEventArgs;
 
 				// The folder a protocol launch opens is resolved while the window and main page initialize
-				MainWindow.PreResolveActivationFolder(appActivationArguments.Data);
+				MainWindow.PreResolveActivationFolder(activationData);
 
 				// Build the DI container off-thread while the window initializes
 				var appModel = AppModel;
@@ -184,7 +184,7 @@ namespace Files.App
 					: Task.Run(AppLifecycleHelper.ConfigureSentry);
 
 
-				Logger.LogInformation($"App launched. Launch args type: {appActivationArguments.Data.GetType().Name}");
+				Logger.LogInformation($"App launched. Launch args type: {activationData?.GetType().Name ?? "Unavailable"}");
 
 				if (SplashScreenLoadingTCS is not null)
 				{
@@ -197,7 +197,7 @@ namespace Files.App
 				_ = SafetyExtensions.IgnoreExceptions(async () =>
 				{
 					await ServerSession;
-					await MainWindow.Instance.InitializeApplicationAsync(appActivationArguments.Data);
+					await MainWindow.Instance.InitializeApplicationAsync(activationData);
 				}, Logger);
 
 				await telemetryInitialization;
